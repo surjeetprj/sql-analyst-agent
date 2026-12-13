@@ -7,7 +7,7 @@ app_image = (
     .pip_install(
         "fastapi[standard]",
         "pydantic-settings",
-        "sqlalchemy",
+        "sqlalchemy[asyncio]>=2.0.49",
         "psycopg[binary]>=3.2,<4",
         "langchain-google-genai>=4.0,<5",
         "langchain-core",
