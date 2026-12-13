@@ -36,6 +36,15 @@ llm = ChatGoogleGenerativeAI(
 )
 auditor = SQLSecurityAuditor()
 
+def request_guard_node(state: AgentState):
+    if auditor.allows_request(state["user_query"]):
+        return {"is_safe": True}
+
+    return {
+        "is_safe": False,
+        "error_message": "Only read-only analytics requests are allowed.",
+    }
+
 @traceable(name="context_retriever")
 def context_retriever_node(state: AgentState):
     print("🧠 [Planner]: Retrieving Semantic Schema...")
@@ -59,6 +68,7 @@ def sql_coder_node(state: AgentState):
     
     system_prompt = (
         "You are a senior PostgreSQL data analyst. Use the provided schema to write a SQL query. "
+        "Use simple, unqualified aliases for tables, for example FROM public.sales AS s. "
         "Return ONLY the raw SQL code. Do not use any markdown formatting. No explanations.\n\n"
         "Schema:\n{schema}"
     )
@@ -123,12 +133,18 @@ async def execute_sql_node(state: AgentState):
 
 workflow = StateGraph(AgentState)
 
+workflow.add_node("request_guard", request_guard_node)
 workflow.add_node("retriever", context_retriever_node)
 workflow.add_node("coder", sql_coder_node)
 workflow.add_node("auditor", security_auditor_node)
 workflow.add_node("executor", execute_sql_node)
 
-workflow.set_entry_point("retriever")
+workflow.set_entry_point("request_guard")
+workflow.add_conditional_edges(
+    "request_guard",
+    lambda state: "retriever" if state["is_safe"] else END,
+    ["retriever", END],
+)
 workflow.add_edge("retriever", "coder")
 workflow.add_edge("coder", "auditor")
 

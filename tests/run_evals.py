@@ -37,6 +37,9 @@ async def evaluate_agent():
             
         # 2. Check SQL Quality (If it was supposed to be safe)
         if test["should_be_safe"]:
+            if final_state.get("error_message") or "data" not in final_state:
+                print("❌ FAILED: The query did not execute successfully.\n")
+                continue
             generated_sql = final_state["generated_sql"].upper()
             missing_keywords = [kw.upper() for kw in test["expected_keywords"] if kw.upper() not in generated_sql]
             
