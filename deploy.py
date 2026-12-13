@@ -3,13 +3,13 @@ import modal
 # 1. Define the Cloud Environment
 # We now add your local 'src' directory directly into the cloud image definition!
 app_image = (
-    modal.Image.debian_slim(python_version="3.11")
+    modal.Image.debian_slim(python_version="3.12")
     .pip_install(
         "fastapi[standard]",
         "pydantic-settings",
         "sqlalchemy",
-        "asyncpg",
-        "langchain-groq",
+        "psycopg[binary]>=3.2,<4",
+        "langchain-google-genai>=4.0,<5",
         "langchain-core",
         "langgraph",
         "PyJWT"

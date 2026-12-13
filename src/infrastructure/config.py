@@ -1,5 +1,7 @@
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
+from sqlalchemy.engine import URL, make_url
 
 class AppConfig(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", str_strip_whitespace=True)
@@ -12,7 +14,8 @@ class FrontendSettings(AppConfig):
 class BackendSettings(AppConfig):
     PROJECT_NAME: str = "Enterprise SQL Agent"
     CUBE_API_URL: str = ""
-    GROQ_API_KEY: str
+    GEMINI_API_KEY: SecretStr = Field(validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     # API Security
     JWT_SECRET_KEY: str = "fallback_secret"
@@ -36,12 +39,13 @@ class BackendSettings(AppConfig):
     DATABASE_URL: str
     
     @property
-    def ASYNC_DATABASE_URL(self) -> str:
-        # 1. Neon provides `postgresql://`, but SQLAlchemy needs `postgresql+asyncpg://`
-        url = self.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
-        
-        # 2. asyncpg requires `ssl=require` instead of `sslmode=require`
-        url = url.replace("sslmode=require", "ssl=require")
+    def ASYNC_DATABASE_URL(self) -> URL:
+        url = make_url(self.DATABASE_URL)
+        if url.drivername in {"postgres", "postgresql", "postgresql+asyncpg"}:
+            url = url.set(drivername="postgresql+psycopg")
+            if "ssl" in url.query:
+                sslmode = url.query.get("sslmode", url.query["ssl"])
+                url = url.difference_update_query(["ssl"]).update_query_dict({"sslmode": sslmode})
         return url
 
 @lru_cache()

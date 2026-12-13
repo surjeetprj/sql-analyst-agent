@@ -1,7 +1,8 @@
 import os
+import re
 from typing import TypedDict
 from langgraph.graph import StateGraph, END
-from langchain_groq import ChatGroq
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 from langsmith import traceable
 from sqlalchemy import text
@@ -28,10 +29,10 @@ class AgentState(TypedDict):
     auditor_retries: int
     data: list
 
-llm = ChatGroq(
-    temperature=0, 
-    model_name="llama-3.3-70b-versatile",
-    api_key=settings.GROQ_API_KEY
+llm = ChatGoogleGenerativeAI(
+    model=settings.GEMINI_MODEL,
+    api_key=settings.GEMINI_API_KEY,
+    vertexai=False,
 )
 auditor = SQLSecurityAuditor()
 
@@ -54,7 +55,7 @@ def context_retriever_node(state: AgentState):
 
 @traceable(name="sql_coder")
 def sql_coder_node(state: AgentState):
-    print(f"💻 [Coder]: Asking Llama-3 to write SQL for -> '{state['user_query']}'")
+    print(f"💻 [Coder]: Asking Gemini to write SQL for -> '{state['user_query']}'")
     
     system_prompt = (
         "You are a senior PostgreSQL data analyst. Use the provided schema to write a SQL query. "
@@ -73,17 +74,16 @@ def sql_coder_node(state: AgentState):
         ("human", "{query}")
     ])
     
-    response = llm.invoke(prompt.format(
+    response = llm.invoke(prompt.format_messages(
         schema=state['schema_context'], 
         query=state['user_query'],
         generated_sql=state.get("generated_sql", ""),
         error_message=state.get("error_message", "")
     ))
     
-    # Cleaning the SQL response safely
-    clean_sql = response.content.replace("```", "").replace("sql", "").strip()
-    
-    return {"generated_sql": clean_sql}
+    sql = response.text.strip()
+    fenced_sql = re.fullmatch(r"```(?:sql)?[ \t]*\r?\n(.*?)\r?\n```", sql, re.IGNORECASE | re.DOTALL)
+    return {"generated_sql": fenced_sql[1].strip() if fenced_sql else sql}
 
 @traceable(name="security_auditor")
 def security_auditor_node(state: AgentState):

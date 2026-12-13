@@ -19,7 +19,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           
       - name: Install uv (Fast Package Manager)
         uses: astral-sh/setup-uv@v3
@@ -29,12 +29,12 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          uv pip install --system fastapi[standard] pydantic-settings sqlalchemy asyncpg langchain-groq langchain-core langgraph PyJWT
+          uv sync --locked
           
       - name: Run Golden Dataset Evaluation
         env:
           LANGCHAIN_TRACING_V2: "false"
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           POSTGRES_USER: "dummy"
           POSTGRES_PASSWORD: "dummy"
@@ -42,7 +42,7 @@ jobs:
           API_USERNAME: "dummy_admin"
           API_PASSWORD: "dummy_password"
         run: |
-          python tests/run_evals.py
+          uv run --no-sync python tests/run_evals.py
 
       - name: Deploy to Modal (Serverless Backend)
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -50,5 +50,4 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
-          uv pip install --system modal
-          modal deploy deploy.py
+          uv run --no-sync modal deploy deploy.py

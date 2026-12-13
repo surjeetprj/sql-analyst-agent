@@ -17,8 +17,8 @@ An enterprise-grade, fully autonomous AI agent that translates natural language 
 
 ## 🛠️ Technology Stack
 
-*   **AI Orchestration:** LangGraph, LangChain, Groq API (Llama-3.3-70b-versatile)
-*   **Backend:** Python 3.11, FastAPI, Pydantic, SQLAlchemy, asyncpg
+*   **AI Orchestration:** LangGraph, LangChain, Gemini API (Gemini 3.5 Flash-Lite)
+*   **Backend:** Python 3.12, FastAPI, Pydantic, SQLAlchemy, Psycopg
 *   **Frontend:** Streamlit, Pandas
 *   **Semantic Layer:** Cube.dev
 *   **Observability:** LangSmith
@@ -28,9 +28,9 @@ An enterprise-grade, fully autonomous AI agent that translates natural language 
 
 The backend is built around a cyclic **LangGraph** workflow:
 1.  **Context Retriever Node:** Dynamically loads the `sales.yml` Cube schema to give the LLM structural database context.
-2.  **SQL Coder Node:** Prompts Llama-3 to generate raw Postgres SQL.
+2.  **SQL Coder Node:** Prompts Gemini to generate raw Postgres SQL.
 3.  **Security Auditor Node:** Validates the query to ensure it only performs `SELECT` operations. Blocks malicious injection attempts.
-4.  **Database Executor Node:** Executes the query asynchronously via `asyncpg`. If an error occurs, the graph routes back to the Coder Node.
+4.  **Database Executor Node:** Executes the query asynchronously via Psycopg. If an error occurs, the graph routes back to the Coder Node.
 
 ```mermaid
 graph TD
@@ -57,7 +57,7 @@ graph TD
 
 You need two tools installed on your machine:
 
-*   **Python 3.11+** — [Download here](https://www.python.org/downloads/)
+*   **Python 3.12+** — [Download here](https://www.python.org/downloads/)
 *   **`uv` (Fast Package Manager)** — Install with one command:
     ```bash
     # On macOS / Linux
@@ -75,12 +75,12 @@ This project requires accounts on **two free services**:
 
 | Service | What it's for | Sign Up Link |
 |---|---|---|
-| **Groq** | Free LLM API (Llama-3) | [console.groq.com](https://console.groq.com) |
+| **Google AI Studio** | Gemini API for SQL generation | [Get an API key](https://aistudio.google.com/api-keys) |
 | **Neon** | Free Serverless PostgreSQL | [console.neon.tech](https://console.neon.tech) |
 | **LangSmith** *(optional)* | AI observability tracing | [smith.langchain.com](https://smith.langchain.com) |
 
 After signing up:
-1. On **Groq**: Go to **API Keys** → Create a new key → copy it.
+1. In **Google AI Studio**, create a Gemini API key and copy it.
 2. On **Neon**: Create a project → go to **Dashboard** → copy the **Connection String** (starts with `postgresql://...`).
 
 ---
@@ -105,7 +105,7 @@ Clone the repository, then create a `.env` file in the root directory:
 ```bash
 git clone https://github.com/surjeetprj/sql-analyst-agent.git
 cd sql-analyst-agent
-uv pip install -e .
+uv sync --locked
 ```
 
 Create `.env` in the project root:
@@ -120,10 +120,12 @@ POSTGRES_PASSWORD="your_neon_password"
 POSTGRES_DB="your_neon_db_name"
 POSTGRES_HOST="your-neon-host.neon.tech"
 POSTGRES_PORT=5432
-DATABASE_URL="postgresql://user:pass@host/dbname?sslmode=require"
+DATABASE_URL="postgresql://user:pass@host/dbname?sslmode=require&channel_binding=require"
 
-# AI Key (from Groq Console)
-GROQ_API_KEY="gsk_your_llama3_key_here"
+# Gemini API key from Google AI Studio
+GEMINI_API_KEY="your_gemini_api_key"
+# Optional model override
+# GEMINI_MODEL="gemini-3.5-flash-lite"
 
 # Backend API Authentication (choose any username & password)
 JWT_SECRET_KEY="any-random-secret-string"
@@ -190,6 +192,8 @@ The sample database contains 3 tables:
 ## 🌐 Deployment
 
 The project is configured for continuous deployment using GitHub Actions.
+Set `GEMINI_API_KEY` in the repository's GitHub Actions secrets for evaluation and in the `enterprise-sql-secrets` secret on Modal for the deployed API.
+
 To manually deploy the backend to Modal:
 ```bash
 uv run modal deploy deploy.py
